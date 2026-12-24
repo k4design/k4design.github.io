@@ -19,4 +19,5 @@ npm run build
 
 - This is a personal gift, not an official FloydFest site. The tickets in it are drawings, not real tickets.
 - Songs are 30-second previews streamed from Apple Music. No music is stored here.
+- Photos of the acts are freely licensed ones kept in `photos/`, or the acts' own covers streamed from Apple Music. Credits are in `licenses/photos.md` and at the bottom of the lineup.
 - Built with [three.js](https://threejs.org). Lettering is Shrikhand and Overpass. Their licenses are in `licenses/`.

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CHAPTERS } from './gift.js';
+import { sheet, cover } from './pics.js';
 import { cx, cy, heading, ground, snowAt, leafAt, camAt, frame, rng, noise, clamp, lerp, smooth, TUNNEL, END, FEST } from './road.js';
 
 const C = h => new THREE.Color(h);
@@ -61,6 +62,9 @@ function ribbon(s0, len, u0, u1, y, colFn, step = 3) {
 
 // ── painted signs ────────────────────────────────────────────
 const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+// Same, but it repaints when a photograph turns up.
+const TEX = [], print = (w, h, names, draw) => { let t; const paint = (x, W, H) => draw(x, W, H, names.map(sheet)); t = tex(w, h, paint); TEX.push(t); for (const n of names) if (!sheet(n).ok) sheet(n).on(() => { paint(t.image.getContext('2d'), w, h); t.needsUpdate = true; }); return t; };
+const paper = (x, o, X, Y, W, H, c, squash) => { x.fillStyle = c; x.fillRect(X, Y, W, H); if (o.ok) cover(x, o, X, Y, W, H, squash); };
 const fit = (x, s, w, size, font) => { do { x.font = font.replace('$', size); size -= 2; } while (x.measureText(s).width > w && size > 10); return size + 2; };
 function echoText(x, str, X, Y, layers, fill) { x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const [w, c] of layers) { x.lineWidth = w; x.strokeStyle = c; x.strokeText(str, X, Y); } x.fillStyle = fill; x.fillText(str, X, Y); }
 const SH = "$px Shrikhand", OV = "900 $px Overpass";
@@ -69,11 +73,11 @@ const SIGNS = [ // s, side, kind, lines, colours
   [432, -1, 'barn', ['HEAR', 'Johnny Mullenax'], '#2b2430', '#f8edd2'],
   [834, 1, 'bill', ['Kashus', 'Culpepper'], '#f0b03a', '#2a1d3a', '#e4572e'],
   [932, -1, 'water', ['DUG'], '#e8eef5', '#c8402f'],
-  [1036, 1, 'road', ['The Lowest Pair', 'Next right']],
+  [1128, 1, 'bill', ['The Lowest', 'Pair'], '#4a6fa5', '#14203f', '#cfe0f2'],
   [1452, -1, 'bill', ['Evan', 'Honer'], '#2f9c95', '#173a45', '#ffd35c'],
   [1806, -1, 'barn', ['SEE', 'Shadowgrass'], '#8c2f2b', '#fbeecb'],
   [1938, -1, 'march', ['TONIGHT', 'ERIN & THE', 'WILDFIRE']],
-  [2302, 1, 'road', ['Palmyra', 'Straight ahead']],
+  [2302, 1, 'bill', ['Palmyra'], '#ef7a4a', '#3b1230', '#ffe0a0'],
   [2422, -1, 'bill', ['Mo Lowda', '& the Humble'], '#e8453c', '#3b1230', '#ffe0a0'],
   [2596, 1, 'state', ['Welcome to', 'Virginia']],
   [2806, -1, 'march', ['LIVE MUSIC', 'EDDIE 9V', 'ALL SUMMER']],
@@ -83,29 +87,35 @@ const SIGNS = [ // s, side, kind, lines, colours
   [3806, 1, 'road', ['Jacoozy', 'Frute']],
   [4264, 1, 'road', ['Floyd County', 'You made it']]
 ];
-function sign(kind, L, c1, c2, c3) {
+const SHOW = { 432: ['Johnny Mullenax'], 834: ['Kashus Culpepper'], 932: ['DUG'], 1128: ['The Lowest Pair'], 1452: ['Evan Honer'], 1806: ['Shadowgrass'], 1938: ['Erin & the Wildfire'], 2302: ['Palmyra'], 2422: ['Mo Lowda & the Humble'], 2806: ['Eddie 9V'], 2932: ['Hannah Dasher'], 3292: ['Dirty Texans'], 3352: ['Organ Fairchild'], 3806: ['Jacoozy', 'Frute'] };
+export const signPics = Object.values(SHOW).flat();
+function sign(kind, L, pics, c1, c2, c3) {
   const g = new THREE.Group(), geos = []; const add = (m) => { m.castShadow = true; g.add(m); return m; };
   const face = (w, h, t, x, y, z, glow = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow ? new THREE.MeshBasicMaterial({ map: t }) : toon({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .22 })); m.position.set(x, y, z); g.add(m); return m; };
   if (kind === 'bill') {
-    const t = tex(1024, 512, (x, w, h) => { x.fillStyle = c1; x.fillRect(0, 0, w, h); x.save(); x.translate(w * .5, h * 1.05); for (let i = 11; i > 0; i--) { x.beginPath(); x.arc(0, 0, i * 62, Math.PI, 0); x.fillStyle = i % 2 ? c1 : c3; x.globalAlpha = i % 2 ? 1 : .55; x.fill(); } x.restore(); const z = Math.min(fit(x, L[0], w * .84, 210, SH), fit(x, L[1], w * .84, 210, SH)); x.font = SH.replace('$', z); L.forEach((s, i) => echoText(x, s, w / 2, h * (.3 + .42 * i), [[42, c2], [24, c3], [12, c2]], '#fff3d6')); x.lineWidth = 18; x.strokeStyle = '#fff3d6'; x.strokeRect(9, 9, w - 18, h - 18); });
-    face(11, 5.5, t, 0, 6.2, .16); geos.push(box(11.5, 6, .25, 0, 6.2, 0, '#4b3a3a'), box(.35, 6, .35, -4, 1, -.2, '#5b463c'), box(.35, 6, .35, 0, 1, -.2, '#5b463c'), box(.35, 6, .35, 4, 1, -.2, '#5b463c'), box(11.5, .15, .9, 0, 3.1, .5, '#5b463c'));
+    const t = tex(860, 512, (x, w, h) => { x.fillStyle = c1; x.fillRect(0, 0, w, h); x.save(); x.translate(w * .5, h * 1.05); for (let i = 11; i > 0; i--) { x.beginPath(); x.arc(0, 0, i * 58, Math.PI, 0); x.fillStyle = i % 2 ? c1 : c3; x.globalAlpha = i % 2 ? 1 : .55; x.fill(); } x.restore(); const z = Math.min(...L.map(s => fit(x, s, w * .84, 200, SH))); x.font = SH.replace('$', z); L.forEach((s, i) => echoText(x, s, w * .515, h * (L.length < 2 ? .52 : .3 + .42 * i), [[40, c2], [23, c3], [12, c2]], '#fff3d6')); x.lineWidth = 18; x.strokeStyle = '#fff3d6'; x.strokeRect(9, 9, w - 18, h - 18); });
+    const ph = print(640, 640, pics, (x, w, h, [o]) => { x.fillStyle = '#fff3d6'; x.fillRect(0, 0, w, h); paper(x, o, 20, 20, w - 40, h - 40, c2); });
+    face(9.24, 5.5, t, 3.4, 6.2, .16); face(7, 7, ph, -4.7, 6.7, .34);
+    geos.push(box(9.7, 6, .25, 3.4, 6.2, 0, '#4b3a3a'), box(7.4, 7.4, .3, -4.7, 6.7, .14, c2), ...[-7, -2.6, 2, 6.6].map(X => box(.35, 6, .35, X, 1, -.2, '#5b463c')), box(16.4, .15, .9, -.2, 3.0, .6, '#5b463c'));
   } else if (kind === 'road') {
     const t = tex(1024, 512, (x, w, h) => { x.fillStyle = '#11644a'; x.fillRect(0, 0, w, h); x.lineWidth = 14; x.strokeStyle = '#f7f4e6'; x.beginPath(); x.roundRect(20, 20, w - 40, h - 40, 46); x.stroke(); x.fillStyle = '#f7f4e6'; x.textAlign = 'center'; x.textBaseline = 'middle'; L.forEach((s, i) => { fit(x, s, w * .82, i ? 118 : 170, OV.replace('900', '800')); x.fillText(s, w / 2, h * (.36 + .34 * i)); }); });
     face(6.4, 3.2, t, 0, 4.2, .1); geos.push(box(6.5, 3.3, .1, 0, 4.2, 0, '#7f8890'), box(.18, 5.6, .18, -2.2, 1.6, -.12, '#8d949c'), box(.18, 5.6, .18, 2.2, 1.6, -.12, '#8d949c'));
+    pics.forEach((n, i) => { const X = i ? 1.68 : -1.68; face(3.1, 3.1, print(360, 360, [n], (x, w, h, [o]) => { x.fillStyle = '#f7f4e6'; x.fillRect(0, 0, w, h); paper(x, o, 14, 14, w - 28, h - 28, '#11644a'); }), X, 7.6, .1); geos.push(box(3.2, 3.2, .1, X, 7.6, 0, '#7f8890'), box(.18, 4, .18, X, 6.4, -.12, '#8d949c')); });
   } else if (kind === 'state') {
     const t = tex(1024, 640, (x, w, h) => { x.fillStyle = '#f7ecd0'; x.fillRect(0, 0, w, h); x.fillStyle = '#23508a'; x.fillRect(22, 22, w - 44, h - 44); for (let r = 0; r < 5; r++) { x.fillStyle = ['#2f66a3', '#3f7bb5', '#2a5a45', '#1f4637', '#173429'][r]; x.beginPath(); x.moveTo(22, h - 22); for (let i = 0; i <= 60; i++) x.lineTo(22 + (w - 44) * i / 60, h * (.62 + r * .065) - 44 * noise(i * .13 + r * 7, r) - 14); x.lineTo(w - 22, h - 22); x.fill(); } x.fillStyle = '#fff3d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 78px Overpass'; x.fillText(L[0], w / 2, h * .17); fit(x, L[1], w * .8, 220, SH); echoText(x, L[1], w / 2, h * .41, [[34, '#173429'], [18, '#d9432f'], [8, '#173429']], '#fff3d6'); });
     face(7.4, 4.6, t, 0, 4.2, .14); geos.push(box(7.7, 4.9, .2, 0, 4.2, 0, '#6b4b39'), box(.4, 6, .4, -3.2, 1.2, -.2, '#6b4b39'), box(.4, 6, .4, 3.2, 1.2, -.2, '#6b4b39'));
   } else if (kind === 'march') {
     const t = tex(1024, 640, (x, w, h) => { x.fillStyle = '#fdf6e3'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d9cfb4'; x.lineWidth = 5; for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(0, h * i / 3 - 8); x.lineTo(w, h * i / 3 - 8); x.stroke(); } x.textAlign = 'center'; x.textBaseline = 'middle'; L.forEach((s, i) => { x.fillStyle = i ? '#1d1a26' : '#d9382c'; fit(x, s, w * .9, 172, OV); x.fillText(s, w / 2, h * (i + .5) / 3 + 6); }); });
-    face(7.4, 4.6, t, 0, 4.6, .32, 1); geos.push(box(7.9, 5.1, .5, 0, 4.6, 0, '#d9382c'), box(.5, 5, .5, -2.6, 1, 0, '#e9e2cf'), box(.5, 5, .5, 2.6, 1, 0, '#e9e2cf'), box(8.6, .5, .7, 0, 7.4, 0, '#f2b33d'));
+    face(7.4, 4.6, t, 0, 4.6, .32, 1); geos.push(box(7.9, 5.1, .5, 0, 4.6, 0, '#d9382c'), box(.5, 5, .5, -2.6, 1, 0, '#e9e2cf'), box(.5, 5, .5, 2.6, 1, 0, '#e9e2cf'), box(8.6, .5, .7, 0, 7.4, 0, '#f2b33d'), box(6.3, 6.3, .5, 0, 10.7, 0, '#d9382c'));
+    face(5.7, 5.7, print(512, 512, pics, (x, w, h, [o]) => paper(x, o, 0, 0, w, h, '#1d1a26')), 0, 10.7, .32, 1);
     const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 6, 5), new THREE.MeshBasicMaterial({ color: '#ffe7a3' }), 24), m = new THREE.Matrix4(); for (let i = 0; i < 24; i++) bulbs.setMatrixAt(i, m.setPosition(-4.1 + i * .357, 7.4, .42)); g.add(bulbs);
   } else if (kind === 'water') {
-    const t = tex(2048, 512, (x, w, h) => { x.fillStyle = c1; x.fillRect(0, 0, w, h); x.fillStyle = c2; x.fillRect(0, 0, w, 40); x.fillRect(0, h - 40, w, 40); x.font = SH.replace('$', 330); for (const k of [.25, .75]) echoText(x, L[0], w * k, h * .53, [[54, c2], [34, '#f4c95d'], [16, c2]], '#fff3d6'); });
+    const t = print(2048, 512, pics, (x, w, h, [o]) => { x.fillStyle = c1; x.fillRect(0, 0, w, h); x.fillStyle = c2; x.fillRect(0, 0, w, 40); x.fillRect(0, h - 40, w, 40); x.font = SH.replace('$', 165); for (const k of [.25, .75]) { echoText(x, L[0], w * k - 95, h * .53, [[42, c2], [25, '#f4c95d'], [11, c2]], '#fff3d6'); x.fillStyle = c2; x.fillRect(w * k + 72, 66, 306, 380); paper(x, o, w * k + 84, 80, 282, 352, c2, 1.25); } });
     const tank = add(new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 5, 24, 1, true).rotateY(-Math.PI / 2), toon({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .2 }))); tank.position.y = 13;
     geos.push(paint(new THREE.ConeGeometry(4.3, 2.2, 24).translate(0, 16.6, 0), '#c8402f'), paint(new THREE.SphereGeometry(4, 20, 8, 0, 6.3, Math.PI / 2, Math.PI / 2).scale(1, .5, 1).translate(0, 10.5, 0), '#cfd8e4'));
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) geos.push(cyl(.16, .2, 13, 5, a * 2.6, 4.6, b * 2.6, '#aab4c4', b * .05, -a * .05)); geos.push(cyl(.5, .5, 11, 8, 0, 5, 0, '#aab4c4'));
   } else {                                                               // barn with a painted roof
-    const t = tex(1400, 700, (x, w, h) => { x.fillStyle = c1; x.fillRect(0, 0, w, h); x.globalAlpha = .13; x.fillStyle = '#000'; for (let i = 0; i < 14; i++) x.fillRect(0, i * 50, w, 4); for (let i = 0; i < 260; i++) { x.fillRect((i * 577) % w, Math.floor((i * 131) % 14) * 50, 3, 50); } x.globalAlpha = 1; x.fillStyle = c2; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 150px Overpass'; x.fillText(L[0], w / 2, h * .22); fit(x, L[1], w * .92, 330, SH); x.fillText(L[1], w / 2, h * .63); });
+    const t = print(1400, 700, pics, (x, w, h, [o]) => { x.fillStyle = c1; x.fillRect(0, 0, w, h); x.globalAlpha = .13; x.fillStyle = '#000'; for (let i = 0; i < 14; i++) x.fillRect(0, i * 50, w, 4); for (let i = 0; i < 260; i++) { x.fillRect((i * 577) % w, Math.floor((i * 131) % 14) * 50, 3, 50); } x.globalAlpha = 1; x.fillStyle = c2; x.textAlign = 'center'; x.textBaseline = 'middle'; const W2 = L[1].split(' '), z = Math.min(...W2.map(s => fit(x, s, 700, 250, SH))), X = 1012; x.font = '900 104px Overpass'; x.fillText(L[0], X, h * (W2.length > 1 ? .16 : .28)); x.font = SH.replace('$', z); W2.forEach((s, i) => x.fillText(s, X, h * (W2.length > 1 ? .44 + .32 * i : .6))); x.fillRect(30, 40, 590, 620); paper(x, o, 44, 54, 562, 592, c1, 1.48); });
     const W = 14, D = 9, H = 5, rise = 5.2, sl = Math.hypot(D / 2 + .7, rise);
     const roof = add(new THREE.Mesh(new THREE.PlaneGeometry(W + 1.4, sl), toon({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .25, side: 2 }))); const ang = Math.atan2(D / 2 + .7, rise); roof.rotation.x = -ang; roof.position.set(0, H + rise / 2 - .2, (D / 2 + .7) / 2);
     const back = add(new THREE.Mesh(new THREE.PlaneGeometry(W + 1.4, sl), toon({ color: c1, side: 2 }))); back.rotation.x = ang; back.position.set(0, H + rise / 2 - .2, -(D / 2 + .7) / 2);
@@ -132,8 +142,8 @@ export function buildWorld(scene, quality) {
   const mats = { tree: VC, snowTree: VC };
   const cam = [], v = new THREE.Vector3(); for (let s = 0; s <= FEST; s += 6) { const k = camAt(s); frame(s, k[1], k[2], -k[3], v); cam.push([s, v.x, v.z, cx(s) + 1.8, -s]); }
   const blocked = (x, z, s, pad) => { for (let i = Math.max(0, Math.floor(s / 6) - 7); i < Math.min(cam.length, Math.floor(s / 6) + 8); i++) { const [, ax, az, bx, bz] = cam[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < pad) return true; } return false; };
-  const signAt = SIGNS.map(([s, side, k]) => [s, side * (k === 'barn' ? 27 : k === 'water' ? 30 : k === 'road' || k === 'state' ? 10.5 : 15), k]);
-  const nearSign = (s, u) => signAt.some(([a, b, k]) => { const back = k === 'barn' ? 12 : 5, run = k === 'barn' || k === 'water' ? 70 : 46; return s < a + back && s > a - run && Math.sign(u) === Math.sign(b) && Math.abs(u) < Math.abs(b) + (k === 'barn' ? 13 : k === 'water' ? 8 : 7); });
+  const signAt = SIGNS.map(([s, side, k]) => [s, side * (k === 'barn' ? 27 : k === 'water' ? 30 : k === 'road' || k === 'state' ? 10.5 : k === 'bill' ? 18 : 15), k]);
+  const nearSign = (s, u) => signAt.some(([a, b, k]) => { const back = k === 'barn' ? 12 : 5, run = k === 'barn' || k === 'water' ? 70 : k === 'bill' ? 62 : 46; return s < a + back && s > a - run && Math.sign(u) === Math.sign(b) && Math.abs(u) < Math.abs(b) + (k === 'barn' ? 13 : k === 'water' ? 8 : k === 'bill' ? 10 : 7); });
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   const pals = { blossom: ['#f27fae', '#e85c9c', '#ffd9e6', '#fff1f2', '#f7a8c4'].map(C), lime: ['#b9d85a', '#a3cc52', '#cfe07a'].map(C), summer: ['#4f9a4c', '#3f8a4a', '#69ad4a', '#2f7a50'].map(C), july: ['#5a9a3e', '#7fae3c', '#3f8444', '#a2b83e'].map(C), pine: ['#2f6b5a', '#28605a', '#3a7a5a'].map(C), fl: ['#ffd23f', '#ffffff', '#f58ab8', '#ff8a3d', '#b98af0'].map(C) };
   const pick = a => a[Math.floor(R() * a.length)];
@@ -185,13 +195,13 @@ export function buildWorld(scene, quality) {
   }
 
   const host = s => chunks[Math.min(chunks.length - 1, Math.floor(s / LEN))];
-  SIGNS.forEach(([s, side, k, lines, ...c], i) => { const g = sign(k, lines, ...c), u = signAt[i][1]; g.position.set(cx(s) + u, cy(s) + ground(s, u) + (k === 'barn' ? .6 : -.1), -s); g.rotation.y = -heading(s - 30) - side * (k === 'barn' ? .5 : k === 'water' ? .2 : .26); host(s).add(g); });
+  SIGNS.forEach(([s, side, k, lines, ...c], i) => { const g = sign(k, lines, SHOW[s] || [], ...c), u = signAt[i][1]; g.position.set(cx(s) + u, cy(s) + ground(s, u) + (k === 'barn' ? .6 : -.1), -s); g.rotation.y = -heading(s - 30) - side * (k === 'barn' ? .5 : k === 'water' ? .2 : .26); host(s).add(g); });
 
   for (let i = 0; i < 9; i++) { const s = i < 5 ? 1890 + i * 21 + R() * 8 : 2250 + R() * 40, u = 14 + R() * 18, [a, b] = COATS[i % 5]; const h = new THREE.Mesh(horseGeo(a, b, i % 3 !== 0), VC); h.position.set(cx(s) + u, cy(s) + ground(s, u) - .02, -s); h.rotation.y = R() * 6.3; h.castShadow = true; h.scale.setScalar(1.3); host(s).add(h); }
   const run = herd(scene);
 
   tunnel(scene, chunks, host);
-  return { chunks, update(s, far, t) { run(s, t); for (const c of chunks) c.visible = c.userData.s1 > s - 70 && c.userData.s0 < s + far; } };
+  return { chunks, tex: TEX, update(s, far, t) { run(s, t); for (const c of chunks) c.visible = c.userData.s1 > s - 70 && c.userData.s0 < s + far; } };
 }
 
 function tunnel(scene, chunks, host) {
