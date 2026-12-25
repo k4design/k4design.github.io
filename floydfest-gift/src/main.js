@@ -5,8 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { cx, cy, heading, pitch, camAt, frame, clamp, lerp, smooth, dayAt, ground, noise, END, PARK, TUNNEL, FEST } from './road.js';
 import { buildWorld, signPics } from './world.js';
-import { PICS, sheet, url } from './pics.js';
-import { ridges, sun as disc, wagon } from './art.js';
+import { sheet } from './pics.js';
 import { buildCar } from './car.js';
 import { buildSky, envAt, sdfText } from './sky.js';
 import { buildFest } from './fest.js';
@@ -94,7 +93,6 @@ async function boot() {
     let show = null, rise = 0, fall = 0; if (D.mode === 'fin') { show = finT; rise = smooth(1.2, 6.2, D.fin); fall = D.ending.hideTitle(); if (cur !== finT) { cur = finT; sky.setTitle(finT, ['#ffcf4a', '#e8453c', '#1f8a8a']); } } else if (c.a) { const T = titles.find(x => x[0] === c)[1]; if (cur !== T) { cur = T; sky.setTitle(T, c.ink); } show = T; rise = smooth(.015 + (c.wait || 0), .13 + (c.wait || 0), q); fall = smooth(.335, .43, q); }
     sky.title.renderOrder = D.mode === 'fin' ? 5 : -13.5; sky.title.visible = !!show && D.mode !== 'cover' && fall < 1 && rise > 0;
     if (show) { const u = show.userData, big = D.mode === 'fin', hw = Math.tan(cam.fov * .00873) * cam.aspect * 930, tw = u.x1 - u.x0, w2 = Math.min(hw * 2 * (big ? .84 : .8) / tw, (big ? 142 : 200) * u.W / u.z), lh = u.z * w2 / u.W; sky.title.scale.set(w2, w2 * u.H / u.W, 1); sky.title.userData.y = 104 + (big ? portrait * 20 : Math.max(portrait * 62, clamp((190 - lh) / 100) * 44)) + lh * (.5 + (u.n - 1) * .49); sky.tm.uniforms.rise.value = rise; sky.tm.uniforms.fall.value = fall; sky.tm.uniforms.reach.value = big ? 2.2 : 1; }
-    snapshot(D.mode === 'drive' && c.a && q > .03 + (c.wait || 0) && q < .405 ? c : null);
     if (D.mode === 'drive') caption(c.lines.find(x => q >= x[0] && q <= x[1])); else if (D.mode === 'cover') caption(null);
 
     // light and air
@@ -137,12 +135,8 @@ async function boot() {
   $('#days').innerHTML = counter(); const drums = [...document.querySelectorAll('#days .drum')], needle = $('#needle'), rolled = [-1, -1, -1]; let shown = -1;
   const roll = v => { const n = Math.ceil(v), p = n - (calm ? 0 : smooth(.56, 1, n - v)), o = p % 10, c1 = Math.max(0, o - 9), t = Math.floor(p / 10) % 10, h = Math.floor(p / 100) % 10; [h + (t === 9 ? c1 : 0), t + c1, o].forEach((d, i) => { if (Math.abs(d - rolled[i]) > .002) { rolled[i] = d; drums[i].setAttribute('transform', `translate(0 ${(-d * CELL).toFixed(2)})`); } }); };
   const ink = (c = ['#f4c95d', '#e4572e', '#7fb7d6']) => c.forEach((x, i) => B.style.setProperty('--c' + (i + 1), x));  ink();
-  // A print of whoever is on the radio stands up beside the car while their name is in the sky.
-  const prints = SONGS.map(c => { const p = PICS[c.a.name], f = document.createElement('figure'), im = new Image(); im.alt = ''; im.crossOrigin = 'anonymous'; im.decoding = 'async'; im.onerror = () => f.dead = true; im.src = url(p, 600); im.decode?.().catch(() => {}); im.style.objectPosition = p.pos; f.style.setProperty('--ar', p.ar); const t = document.createElement('figcaption'); t.textContent = c.big[0]; f.append(im, t); $('#prints').append(f); return f; }); let up = null;
-  function snapshot(c) { if (c === up) return; up = c; const k = SONGS.indexOf(c); prints.forEach((f, i) => f.classList.toggle('on', i === k && !f.dead)); }
-  const thumb = $('#thumb'), blank = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#ff9a4a"/>${disc(140, 66, 24, '#fff0b0', '#ff9a4a', 5)}${ridges(200, 200, ['#ee6a5a', '#b8405f', '#6d2a58', '#34194a'], 7, .5, .9)}${wagon(46, 186, 1)}</svg>`); thumb.onerror = () => { thumb.src = blank; };
   function hud(s) { needle.style.left = X(s) + '%'; const y = dayAt(s), d = Math.floor(y); roll(DAYS - y); if (d === shown) return; shown = d; const w = DAYS - d === 1 ? 'day' : 'days'; document.querySelectorAll('#days .w1').forEach(x => { if (x.textContent !== w) x.textContent = w; }); $('#date').textContent = new Date(2026, 11, 25 + d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
-  function nowPlaying() { const P = radio.cur; $('#song').textContent = P ? P.act.song : radio.carolOn || D.s < 340 ? 'Silent Night' : ''; { const src = P ? url(PICS[P.act.name], 600) : blank; if (thumb.dataset.for !== (P ? P.act.name : '')) { thumb.dataset.for = P ? P.act.name : ''; thumb.style.objectPosition = P ? PICS[P.act.name].pos : ''; thumb.src = src; } } $('#artist').textContent = P ? (P.ok === false ? 'No signal. The radio needs the internet.' : P.act.by) : 'Christmas morning'; } D.now = nowPlaying; nowPlaying();
+  function nowPlaying() { const P = radio.cur; $('#song').textContent = P ? P.act.song : radio.carolOn || D.s < 340 ? 'Silent Night' : ''; $('#artist').textContent = P ? (P.ok === false ? 'No signal. The radio needs the internet.' : P.act.by) : 'Christmas morning'; } D.now = nowPlaying; nowPlaying();
   const cap = $('#caption'), capP = cap.firstElementChild; let line = null; function caption(L) { if (L === line) return; line = L; if (L) { capP.textContent = L[2]; cap.classList.add('on'); } else cap.classList.remove('on'); }
 
   D.caption = caption; window.__drive = { D, radio, cam, gl, comp, render(s, t = 3, mode) { D.hold = true; if (mode) D.mode = mode; D.s = s; D.t = t; snap = true; flash = 0; D.light = D.mode === 'cover' ? 0 : 1; D.boost = 0; frame1(0); snap = true; frame1(0.0001); D.ps = s; flash = 0; post.uniforms.flash.value = 0; comp.render(); return gl.info.render; }, fakeAudio(v) { for (let r = 0; r < ROWS; r++) for (let i = 0; i < BANDS; i++) radio.data[r * BANDS + i] = 255 * v * Math.pow(.5 + .5 * Math.sin(i * .9 + r * .35), 2) * (1 - i / BANDS * .5); radio.amp = v; radio.bass = v * .8; } };

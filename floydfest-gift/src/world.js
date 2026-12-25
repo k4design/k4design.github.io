@@ -147,10 +147,11 @@ export function buildWorld(scene, quality) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   const pals = { blossom: ['#f27fae', '#e85c9c', '#ffd9e6', '#fff1f2', '#f7a8c4'].map(C), lime: ['#b9d85a', '#a3cc52', '#cfe07a'].map(C), summer: ['#4f9a4c', '#3f8a4a', '#69ad4a', '#2f7a50'].map(C), july: ['#5a9a3e', '#7fae3c', '#3f8444', '#a2b83e'].map(C), pine: ['#2f6b5a', '#28605a', '#3a7a5a'].map(C), fl: ['#ffd23f', '#ffffff', '#f58ab8', '#ff8a3d', '#b98af0'].map(C) };
   const pick = a => a[Math.floor(R() * a.length)];
+  const low = (k, s, u) => s > 3880 && s < 4130 && u < -16 && u > -84 && (k === 'pine' || k === 'trunk' || k === 'can');   // young trees on this hill, so they stay under the name in the sky
 
   for (let ci = 0; ci < total; ci++) {
     const s0 = ci * LEN, g = new THREE.Group(), L = { pine: [], pineSnow: [], bare: [], trunk: [], can: [], bush: [], tuft: [], flower: [], rock: [] };
-    const put = (k, s, u, y, scale, color, ry = R() * 6.3, sy = 1) => { p.set(cx(s) + u, cy(s) + ground(s, u) + y, -s); e.set((R() - .5) * .08, ry, (R() - .5) * .08); sc.set(scale, scale * sy, scale); L[k].push([m.clone().compose(p, q.setFromEuler(e), sc), color]); };
+    const put = (k, s, u, y, scale, color, ry = R() * 6.3, sy = 1) => { p.set(cx(s) + u, cy(s) + ground(s, u) + y, -s); e.set((R() - .5) * .08, ry, (R() - .5) * .08); if (low(k, s, u)) scale *= .42; sc.set(scale, scale * sy, scale); L[k].push([m.clone().compose(p, q.setFromEuler(e), sc), color]); };
     const festival = s0 >= FEST - 60;
     const nT = festival ? 90 : 120 * quality;
     for (let i = 0; i < nT; i++) {
@@ -195,7 +196,7 @@ export function buildWorld(scene, quality) {
   }
 
   const host = s => chunks[Math.min(chunks.length - 1, Math.floor(s / LEN))];
-  SIGNS.forEach(([s, side, k, lines, ...c], i) => { const g = sign(k, lines, SHOW[s] || [], ...c), u = signAt[i][1]; g.position.set(cx(s) + u, cy(s) + ground(s, u) + (k === 'barn' ? .6 : -.1), -s); g.rotation.y = -heading(s - 30) - side * (k === 'barn' ? .5 : k === 'water' ? .2 : .26); host(s).add(g); });
+  SIGNS.forEach(([s, side, k, lines, ...c], i) => { const g = sign(k, lines, SHOW[s] || [], ...c), u = signAt[i][1]; g.position.set(cx(s) + u, cy(s) + ground(s, u) + (k === 'barn' ? .6 : -.1), -s); g.rotation.y = -heading(s - 30) - side * (k === 'barn' ? .5 : k === 'water' ? .34 : .26); host(s).add(g); });
 
   for (let i = 0; i < 9; i++) { const s = i < 5 ? 1890 + i * 21 + R() * 8 : 2250 + R() * 40, u = 14 + R() * 18, [a, b] = COATS[i % 5]; const h = new THREE.Mesh(horseGeo(a, b, i % 3 !== 0), VC); h.position.set(cx(s) + u, cy(s) + ground(s, u) - .02, -s); h.rotation.y = R() * 6.3; h.castShadow = true; h.scale.setScalar(1.3); host(s).add(h); }
   const run = herd(scene);
